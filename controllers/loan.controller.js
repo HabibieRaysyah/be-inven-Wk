@@ -1,0 +1,54 @@
+const Validator = require("fastest-validator");
+const v = new Validator();
+const { Item, Loan } = require("../models");
+const { response } = require("../helpers/response.formatter");
+const { where, or, cast } = require("sequelize");
+const { Op } = require("sequelize");
+
+module.exports = {
+  createLoan: async (req, res) => {
+    try {
+      const { item_id, name, total_item, date } = req.body;
+
+      const schema = {
+        item_id: { type: "number", positive: true, integer: true },
+        total_item: { type: "number", positive: true, integer: true },
+        name: { type: "string", min: 3 },
+        date: { type: "date" },
+      };
+
+      const data = {
+        item_id: Number(item_id), // string jadi number
+        total_item: Number(total_item),
+        name: name,
+        date: new Date(date), // string jadi date
+      };
+
+      const validate = v.validate(data, schema);
+      if ((validate.length > 0)) {
+        return res.status(400).json(response(400, "VValidasi Error", validate));
+      }
+
+      // ambil data item sesuai item_id . pastikan id ada  di table Items
+      const item = await Item.findByPk(item_id);
+      if (!item) {
+        return res
+          .status(400)
+          .json(
+            response(400, "Data item not found. please check [item_id] value"),
+          );
+      }
+
+      // memastikan data total_item yg dipinjam kurang dari stok . gabole pinjem lebi dari stok ada
+      if (data.total_item > item.stock) {
+        return res
+          .status(400)
+          .json(
+            response(400, `Stock nott Available. Available only ${item.stock}`),
+          );
+      }
+    } catch (err) {
+      return res.status(500).json(response(500, "Server Error", err.message));
+    }
+  },
+};
